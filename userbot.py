@@ -65,6 +65,11 @@ CATCHUP_INTERVAL_SECONDS = read_int_env("CATCHUP_INTERVAL_SECONDS", 300, min_val
 RECONNECT_DELAY_SECONDS = read_int_env("RECONNECT_DELAY_SECONDS", 60, min_value=5)
 SYNC_TIMEOUT_SECONDS = read_int_env("SYNC_TIMEOUT_SECONDS", 180, min_value=30)
 START_FROM_SOURCE_ID = read_int_env("START_FROM_SOURCE_ID", 0, min_value=0)
+# Render deploy paytida eski nusxa yangisi "live" bo'lgach ham ~60-90 soniya ishlaydi.
+# Bitta session ikki joyda ochilsa Telegram uni bekor qiladi, shuning uchun kutamiz.
+STARTUP_DELAY_SECONDS = read_int_env(
+    "STARTUP_DELAY_SECONDS", 120 if os.environ.get("RENDER") else 0, min_value=0
+)
 SYNC_TOKEN = os.environ.get("SYNC_TOKEN")
 ALLOW_PUBLIC_SYNC = os.environ.get("ALLOW_PUBLIC_SYNC", "false").lower() in {
     "1",
@@ -687,6 +692,16 @@ async def run_sync_with_timeout(sync_callback) -> int:
         raise
 
 
+async def run_startup_catch_up(sync_callback) -> None:
+    """Navbat tugaguncha takrorlaydi.
+
+    Shu paytda jonli postlar listenerda yuborilmaydi: aks holda yangi post
+    last_source_id ni oldinga surib, yuborilmagan eski postlar tashlab ketiladi.
+    """
+    while await run_sync_with_timeout(sync_callback):
+        pass
+
+
 async def periodic_catch_up(sync_callback) -> None:
     interval = max(60, CATCHUP_INTERVAL_SECONDS)
     while True:
@@ -832,6 +847,8 @@ async def run_userbot_once(health_runner) -> None:
 
         @client.on(events.Album(chats=source_ref))
         async def album_listener(event: events.Album.Event) -> None:
+            if not BOT_READY:
+                return
             try:
                 await process_album_messages(event.client, event.chat_id, list(event.messages))
             except Exception as error:
@@ -839,7 +856,7 @@ async def run_userbot_once(health_runner) -> None:
 
         @client.on(events.NewMessage(chats=source_ref))
         async def message_listener(event: events.NewMessage.Event) -> None:
-            if event.message.grouped_id:
+            if not BOT_READY or event.message.grouped_id:
                 return
             try:
                 await process_single_message(event.client, event.chat_id, event.message)
@@ -860,7 +877,7 @@ async def run_userbot_once(health_runner) -> None:
             return await catch_up_recent(client, source_ref)
 
         logger.info("Startup catch-up boshlanmoqda...")
-        await run_sync_with_timeout(sync_callback)
+        await run_startup_catch_up(sync_callback)
 
         if health_runner:
             health_runner.app["sync_callback"] = sync_callback
@@ -894,6 +911,10 @@ async def main() -> None:
     if not health_runner:
         await run_userbot_once(None)
         return
+
+    if STARTUP_DELAY_SECONDS:
+        logger.info("Eski nusxa to'xtashi uchun %s soniya kutilmoqda...", STARTUP_DELAY_SECONDS)
+        await asyncio.sleep(STARTUP_DELAY_SECONDS)
 
     try:
         while True:

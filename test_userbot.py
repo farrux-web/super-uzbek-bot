@@ -140,5 +140,81 @@ class ReplyForwardingTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(scan.call_count, 1)
 
 
+class StartupBacklogTest(unittest.IsolatedAsyncioTestCase):
+    async def test_live_post_during_startup_does_not_skip_backlog(self):
+        def post(post_id):
+            return SimpleNamespace(
+                id=post_id, media=None, message=f"post {post_id}", reply_to=None, grouped_id=None
+            )
+
+        source = [post(11), post(12), post(13)]
+
+        class FakeTelegram(FakeClient):
+            def __init__(self):
+                super().__init__()
+                self.handlers = []
+                self.failed = False
+
+            def on(self, event):
+                return lambda handler: self.handlers.append(handler) or handler
+
+            async def get_entity(self, ref):
+                return ref
+
+            async def iter_messages(self, entity, min_id=0, reverse=False, limit=None):
+                if entity == userbot.DEST_CHANNEL:
+                    return
+                found = [m for m in source if m.id > min_id]
+                for message in found if reverse else found[::-1]:
+                    yield message
+
+            async def send_message(self, entity, message, **kwargs):
+                if not self.calls and len(source) == 3:
+                    source.append(post(14))
+                    event = SimpleNamespace(client=self, chat_id=123, message=source[-1])
+                    self.live = asyncio.create_task(self.handlers[1](event))
+                    await asyncio.sleep(0)
+                elif len(self.calls) == 1 and not self.failed:
+                    self.failed = True
+                    raise asyncio.CancelledError
+                return await super().send_message(entity, message, **kwargs)
+
+            async def run_until_disconnected(self):
+                return
+
+            async def disconnect(self):
+                return
+
+        client = FakeTelegram()
+        userbot.SENT_POSTS.clear()
+        userbot.POST_MAP.clear()
+        userbot.LAST_SOURCE_ID = 10
+        userbot.PROCESS_LOCK = asyncio.Lock()
+        userbot.SYNC_LOCK = asyncio.Lock()
+
+        async def connected(_client):
+            return
+
+        with (
+            patch.object(userbot, "TelegramClient", lambda *args: client),
+            patch.object(userbot, "TELETHON_SESSION", None),
+            patch.object(userbot, "require_env", lambda: (1, "x", "@source", "@dest")),
+            patch.object(userbot, "start_telegram_client", connected),
+            patch.object(userbot, "get_peer_id", lambda entity: 123),
+            patch.object(userbot, "START_FROM_SOURCE_ID", 0),
+            patch.object(userbot, "save_state"),
+            patch.object(userbot, "save_many_to_history"),
+            patch.object(userbot, "save_to_history"),
+        ):
+            with self.assertRaises(asyncio.CancelledError):
+                await userbot.run_userbot_once(None)
+            await client.live
+            with self.assertRaises(RuntimeError):
+                await userbot.run_userbot_once(None)
+
+        sent = [userbot.strip_markers(call[2]) for call in client.calls]
+        self.assertEqual(sent, ["post 11", "post 12", "post 13", "post 14"])
+
+
 if __name__ == "__main__":
     unittest.main()
