@@ -18,7 +18,7 @@ Python, python-telegram-bot, aiohttp, BeautifulSoup, PostgreSQL (Supabase), Rend
 ## Lokal ishga tushirish
 
 ```bash
-git clone https://github.com/fsfdsfsdffsfsffsd/super-uzbek-bot.git
+git clone https://github.com/farrux-web/super-uzbek-bot.git
 cd super-uzbek-bot
 pip install -r requirements.txt
 ```
