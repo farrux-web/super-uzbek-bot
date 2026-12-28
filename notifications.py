@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic
-from typing import Any, Optional, Protocol
+from typing import Any, Callable, Optional, Protocol
 
 from telegram.constants import ParseMode
 
@@ -302,7 +302,8 @@ class NotificationSettingsStore:
 
 
 class AutomaticNotificationService:
-    def __init__(self, store: NotificationSettingsStore, provider: NotificationProvider):
+    def __init__(self, store: NotificationSettingsStore, provider: NotificationProvider, keyboard_factory: Optional[Callable[[], Any]] = None):
+        self.keyboard_factory = keyboard_factory
         self.store = store
         self.provider = provider
         self._next_attempt_at: dict[tuple[int, str], datetime] = {}
@@ -362,6 +363,7 @@ class AutomaticNotificationService:
                         chat_id=setting.chat_id,
                         text=text,
                         parse_mode=ParseMode.MARKDOWN,
+                        reply_markup=self.keyboard_factory() if self.keyboard_factory else None,
                     ),
                     timeout=NOTIFICATION_SEND_TIMEOUT_SECONDS,
                 )

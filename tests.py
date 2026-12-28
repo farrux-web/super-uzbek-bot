@@ -657,7 +657,9 @@ class TestAutomaticNotificationDispatch(unittest.IsolatedAsyncioTestCase):
         self.provider.build_magnetic_notification = AsyncMock(return_value="magnetic text")
         self.sender = MagicMock()
         self.sender.send_message = AsyncMock()
-        self.service = bot_module.AutomaticNotificationService(self.store, self.provider)
+        self.service = bot_module.AutomaticNotificationService(
+            self.store, self.provider, keyboard_factory=bot_module.get_main_keyboard
+        )
 
     async def test_dispatch_uses_all_existing_content_interfaces(self):
         schedules = (
@@ -684,7 +686,13 @@ class TestAutomaticNotificationDispatch(unittest.IsolatedAsyncioTestCase):
                 chat_id=chat_id,
                 text=text,
                 parse_mode=bot_module.ParseMode.MARKDOWN,
+                reply_markup=bot_module.get_main_keyboard(),
             )
+
+    async def test_live_service_sends_main_keyboard_and_it_stays_visible(self):
+        markup = bot_module.notification_service.keyboard_factory()
+        self.assertEqual(markup, bot_module.get_main_keyboard())
+        self.assertTrue(markup.is_persistent)
 
     async def test_dispatch_does_not_send_twice_on_same_day(self):
         self.store.upsert(101, 201, "prayer", "07:00")

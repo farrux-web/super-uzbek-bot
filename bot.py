@@ -1283,7 +1283,9 @@ notification_store = (
     if NOTIFICATION_DATABASE_URL
     else NotificationSettingsStore(NOTIFICATION_SETTINGS_FILE)
 )
-notification_service = AutomaticNotificationService(notification_store, bot)
+notification_service = AutomaticNotificationService(
+    notification_store, bot, keyboard_factory=lambda: get_main_keyboard()
+)
 
 NOTIFICATION_KIND_DETAILS = (
     ("prayer", "🕌", "Namoz vaqtlari", "07:00"),
@@ -1387,7 +1389,9 @@ def get_main_keyboard():
         [KeyboardButton("🌤 Ob-havo"), KeyboardButton("😷 Havo tozaligi")],
         [KeyboardButton("🧲 Magnit bo'roni"), KeyboardButton("⚙️ Avtomatik xabarlar")],
     ]
-    return ReplyKeyboardMarkup(keyboard, resize_keyboard=True, one_time_keyboard=False)
+    return ReplyKeyboardMarkup(
+        keyboard, resize_keyboard=True, one_time_keyboard=False, is_persistent=True
+    )
 
 # ========== HANDLERLAR ==========
 
