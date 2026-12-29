@@ -879,5 +879,21 @@ class TestNotificationDispatchConcurrency(unittest.IsolatedAsyncioTestCase):
         provider.build_weather_notification.assert_not_awaited()
         sender.send_message.assert_not_awaited()
 
+class TestWebhookStatusLog(unittest.IsolatedAsyncioTestCase):
+    async def test_logs_error_without_url_and_never_blocks_startup(self):
+        info = MagicMock(
+            url="https://example.com/maxfiy-yol", pending_update_count=1,
+            last_error_message="Read timeout expired",
+            last_error_date=datetime(2026, 12, 29, 7, 23, tzinfo=timezone.utc),
+        )
+        telegram_bot = MagicMock(get_webhook_info=AsyncMock(return_value=info))
+        with self.assertLogs(bot_module.logger, "INFO") as logs:
+            await bot_module.log_webhook_status(telegram_bot)
+        self.assertIn("Read timeout expired (29.12 12:23:00)", logs.output[0])
+        self.assertNotIn("maxfiy-yol", logs.output[0])
+        telegram_bot.get_webhook_info.side_effect = RuntimeError("tarmoq")
+        await bot_module.log_webhook_status(telegram_bot)
+
+
 if __name__ == '__main__':
     unittest.main()

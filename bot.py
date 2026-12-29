@@ -1650,7 +1650,25 @@ async def start_notification_background_task(sender: Any) -> None:
         await asyncio.sleep(15)
 
 
+async def log_webhook_status(telegram_bot: Any) -> None:
+    """Telegram oxirgi marta xabarni nega yetkaza olmaganini jurnalga yozadi (manzil va tokensiz)."""
+    try:
+        info = await telegram_bot.get_webhook_info()
+        logger.info(
+            "Webhook holati: ulangan=%s, kutayotgan=%s, oxirgi xato=%s (%s)",
+            bool(info.url),
+            info.pending_update_count,
+            info.last_error_message or "yo'q",
+            info.last_error_date.astimezone(TASHKENT_TZ).strftime("%d.%m %H:%M:%S")
+            if info.last_error_date else "-",
+        )
+    except Exception as exc:
+        logger.warning("Webhook holatini olib bo'lmadi: %s", exc)
+
+
 async def post_init(application: Application):
+    # Webhook qayta o'rnatilishidan oldin o'qiladi, aks holda oxirgi xato yo'qolishi mumkin.
+    await log_webhook_status(application.bot)
     try:
         if isinstance(notification_store, PostgresNotificationSettingsStore):
             await asyncio.to_thread(notification_store.initialize)
