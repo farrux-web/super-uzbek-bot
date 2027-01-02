@@ -1520,7 +1520,7 @@ async def inline_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         return
 
-    await query.answer("Ma'lumot yuklanmoqda...") 
+    await answer_notification_callback(query, "Ma'lumot yuklanmoqda...")
     
     if query.data == "weather_3days":
         if not bot.cached_weather_3day:  # Cache bo'sh bo'lsa — darhol yuklaymiz

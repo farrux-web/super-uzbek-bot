@@ -783,6 +783,31 @@ class TestNotificationCallbacks(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(bot_module.BadRequest):
             await bot_module.answer_notification_callback(query)
 
+    async def test_expired_inline_info_callbacks_still_send_reply(self):
+        expired_error = bot_module.BadRequest(
+            "Query is too old and response timeout expired or query id is invalid"
+        )
+        sample_currency = CurrencyData(
+            banks=[{"name": "Test Bank", "buy": 12500.0, "sell": 12600.0}],
+            timestamp="02.01.2027 16:00",
+        )
+        cases = [
+            ("weather_3days", "cached_weather_3day", "3 kunlik ob-havo", "3 kunlik ob-havo"),
+            ("magnetic_3days", "cached_magnetic_3day", "3 kunlik magnit", "3 kunlik magnit"),
+            ("all_banks", "cached_currency", sample_currency, "Test Bank"),
+        ]
+        for callback_data, cache_attr, cache_value, expected_substring in cases:
+            with self.subTest(callback_data=callback_data):
+                update = MagicMock()
+                update.callback_query.data = callback_data
+                update.callback_query.answer = AsyncMock(side_effect=expired_error)
+                update.callback_query.message.reply_text = AsyncMock()
+                with patch.object(bot_module.bot, cache_attr, cache_value):
+                    await bot_module.inline_handler(update, MagicMock())
+                update.callback_query.message.reply_text.assert_awaited_once()
+                sent_text = update.callback_query.message.reply_text.await_args.args[0]
+                self.assertIn(expected_substring, sent_text)
+
     async def test_database_outage_when_opening_callback_menu_shows_response(self):
         update = MagicMock()
         update.effective_chat.type = bot_module.ChatType.PRIVATE
