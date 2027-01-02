@@ -1,4 +1,4 @@
-# Super Uzbek Bot
+# Toshkent Kunlik Ma'lumot
 
 O'zbekistondagi foydalanuvchilar uchun kundalik ma'lumotlarni beradigan Telegram bot.
 
@@ -18,8 +18,8 @@ Python, python-telegram-bot, aiohttp, BeautifulSoup, PostgreSQL (Supabase), Rend
 ## Lokal ishga tushirish
 
 ```bash
-git clone https://github.com/farrux-web/super-uzbek-bot.git
-cd super-uzbek-bot
+git clone https://github.com/farrux-web/Toshkent_Kunlik_Malumot.git
+cd Toshkent_Kunlik_Malumot
 pip install -r requirements.txt
 ```
 
